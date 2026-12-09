@@ -1,0 +1,12 @@
+*.obj
+*.res
+*.exe
+*.pdb
+*.ilk
+*.ipdb
+*.iobj
+*.log
+*.tlog/
+Intermediate/
+x64/
+.vs/

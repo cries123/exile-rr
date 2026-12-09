@@ -1,0 +1,6 @@
+#include "app_resources.h"
+IDR_MENU_HTML RCDATA "menu.html"
+IDR_DRIVER    RCDATA "read.sys"
+IDR_AUTH_HTML RCDATA "auth.html"
+IDR_MAPPER    RCDATA "kdmapper.exe"
+1 24 "app.manifest"

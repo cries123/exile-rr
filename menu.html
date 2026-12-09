@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Exile RR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:rgba(8,10,16,0.92);
+  --surface:rgba(16,20,30,0.85);
+  --card:rgba(14,18,28,0.6);
+  --line:rgba(255,255,255,0.06);
+  --hair:rgba(255,255,255,0.04);
+  --text:#e7eaf1;
+  --muted:#8b94a6;
+  --faint:#596173;
+  --accent:#ef4444;
+  --accent-soft:#ef444422;
+  --ok:#4fd6a0;
+  --warn:#e8b45e;
+  --r:10px;
+  --blur:20px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:transparent;color:var(--text);
+  font:13px/1.4 'Rajdhani','Noto Sans SC','Noto Sans JP','Noto Sans KR',sans-serif;
+  -webkit-font-smoothing:antialiased;overflow:hidden;
+}
+button,input,select,output{font:inherit;color:inherit}
+::selection{background:var(--accent-soft)}
+
+#app{
+  position:fixed;inset:0;display:flex;flex-direction:column;
+  background:radial-gradient(ellipse at 20% 15%,rgba(239,68,68,0.04) 0%,var(--bg) 65%);
+  backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));
+  border:1px solid rgba(255,255,255,0.08);border-radius:14px;overflow:hidden;
+  box-shadow:0 24px 70px rgba(0,0,0,0.5);
+}
+
+header{
+  display:flex;align-items:center;gap:10px;
+  height:44px;padding:0 12px 0 14px;flex:none;
+  border-bottom:2px solid rgba(239,68,68,0.3);
+  background:linear-gradient(180deg,rgba(12,16,24,0.6) 0%,rgba(239,68,68,0.03) 100%);
+  touch-action:none;user-select:none;cursor:grab;
+}
+header.dragging{cursor:grabbing}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand img{width:28px;height:28px;flex:none;filter:drop-shadow(0 0 6px rgba(239,68,68,0.4))}
+.brand b{font-size:14px;font-weight:700;letter-spacing:.04em}
+.brand span{display:block;font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
+.spacer{flex:1}
+.pill{
+  display:inline-flex;align-items:center;gap:5px;height:20px;
+  padding:0 8px 0 7px;border:1px solid var(--line);border-radius:999px;
+  background:rgba(10,14,22,0.7);color:var(--muted);font-size:10px;white-space:nowrap;
+}
+.pill i{width:5px;height:5px;border-radius:50%;background:var(--faint);flex:none;transition:background .2s}
+.pill[data-live="1"]{color:var(--text);border-color:rgba(79,214,160,0.2)}
+.pill[data-live="1"] i{background:var(--ok);box-shadow:0 0 4px rgba(79,214,160,0.4);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 4px rgba(79,214,160,0.4)}50%{box-shadow:0 0 10px rgba(79,214,160,0.7),0 0 20px rgba(79,214,160,0.2)}}
+.pill em{font-style:normal;font-variant-numeric:tabular-nums}
+.hact{display:flex;align-items:center;gap:4px}
+.btn{
+  height:24px;padding:0 8px;border:1px solid var(--line);border-radius:6px;
+  background:rgba(255,255,255,0.04);color:var(--text);cursor:pointer;
+  font-size:10px;transition:all .12s;
+}
+.btn:hover{border-color:rgba(255,255,255,0.12);background:rgba(255,255,255,0.08)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.btn.primary:hover{background:#f87171}
+.btn.icon{width:24px;padding:0;font-size:13px;line-height:1;color:var(--muted)}
+.btn.icon:hover{color:var(--text)}
+
+.body{display:flex;flex:1;min-height:0}
+
+nav{
+  width:48px;flex:none;display:flex;flex-direction:column;gap:2px;
+  padding:8px 6px;border-right:1px solid var(--line);
+  background:rgba(4,6,10,0.5);overflow:hidden;
+  transition:width .2s ease;
+}
+nav:hover{width:150px}
+nav button{
+  position:relative;display:flex;align-items:center;gap:8px;
+  height:34px;padding:0 9px;border:0;border-radius:8px;
+  background:transparent;color:var(--muted);cursor:pointer;
+  font-size:11px;text-align:left;white-space:nowrap;overflow:hidden;
+  transition:background .12s,color .12s;border-left:2px solid transparent;
+}
+nav button svg{width:16px;height:16px;flex:none;opacity:.7;min-width:16px}
+nav button .lbl{opacity:0;transition:opacity .15s;pointer-events:none}
+nav:hover button .lbl{opacity:1}
+nav button:hover{background:rgba(255,255,255,0.05);color:var(--text)}
+nav button[aria-selected="true"]{background:rgba(239,68,68,0.1);color:var(--text);border-left-color:var(--accent);box-shadow:inset 3px 0 8px rgba(239,68,68,0.08)}
+nav button[aria-selected="true"] svg{color:var(--accent);opacity:1}
+
+.content{flex:1;display:flex;min-width:0}
+
+main{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;padding:12px 14px 14px;scrollbar-gutter:stable}
+main::-webkit-scrollbar{width:6px}
+main::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:3px}
+main::-webkit-scrollbar-track{background:transparent}
+main > section{scroll-margin-top:12px}
+
+.preview-panel{
+  width:280px;flex:none;border-left:1px solid var(--line);
+  background:rgba(4,6,10,0.4);display:flex;flex-direction:column;
+  padding:12px;
+}
+.preview-panel h3{
+  font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 2px;
+}
+.preview-panel .sub{font-size:8px;color:var(--faint);letter-spacing:.1em;margin-bottom:8px}
+.preview-svg{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.preview-svg svg{max-height:100%;width:auto}
+.preview-btns{display:flex;gap:4px;padding-top:8px;border-top:1px solid var(--line);margin-top:8px}
+.preview-btns button{
+  flex:1;height:26px;border:1px solid var(--line);border-radius:6px;
+  background:transparent;color:var(--muted);cursor:pointer;font-size:10px;
+  transition:all .12s;
+}
+.preview-btns button:hover{border-color:rgba(239,68,68,0.3);color:var(--text)}
+.preview-btns button.on{border-color:rgba(239,68,68,0.4);background:rgba(239,68,68,0.08);color:var(--accent)}
+
+.phead{padding:0 2px 10px}
+.phead h1{margin:0;font-size:15px;font-weight:700;letter-spacing:.02em;color:var(--accent)}
+.phead p{margin:3px 0 0;color:var(--muted);font-size:11px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+.grid.one{grid-template-columns:minmax(0,1fr)}
+.card{
+  border:1px solid var(--line);border-radius:var(--r);
+  background:var(--card);backdrop-filter:blur(10px);
+  padding:2px 0 4px;transition:border-color .2s,box-shadow .2s;
+}
+.card:hover{border-color:rgba(239,68,68,0.15);box-shadow:0 0 16px rgba(239,68,68,0.04),inset 0 1px 0 rgba(255,255,255,0.03)}
+.card > h2{
+  margin:0 12px 4px;padding:8px 0 5px;
+  font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text);
+  border-bottom:2px solid rgba(239,68,68,0.35);
+}
+.card > .rows{padding:0 12px 6px}
+.card > p{margin:0;padding:2px 12px 8px;color:var(--muted);font-size:10px;line-height:1.5}
+.card.warn{border-color:rgba(232,180,94,0.15);background:rgba(26,23,18,0.6)}
+.card.warn > h2{color:#c79a5a}
+
+.row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  min-height:28px;cursor:pointer;border-top:1px solid var(--hair);
+}
+.rows > .row:first-child{border-top:0}
+.row > span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.row small{color:var(--faint);font-size:9px;line-height:1.3}
+.row:hover > span{color:#fff}
+.row input[type=checkbox]{position:absolute;opacity:0;width:0;height:0;pointer-events:none}
+i.sw{
+  position:relative;flex:none;width:34px;height:18px;border-radius:999px;
+  background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.06);
+  transition:background .16s,border-color .16s;
+}
+i.sw::after{
+  content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;
+  background:#6b7383;transition:transform .16s,background .16s;
+}
+input[type=checkbox]:checked + i.sw{background:var(--accent);border-color:var(--accent);box-shadow:0 0 8px rgba(239,68,68,0.4)}
+input[type=checkbox]:checked + i.sw::after{transform:translateX(16px);background:#fff}
+
+.srow{display:block;padding:5px 0 7px;border-top:1px solid var(--hair);cursor:default}
+.rows > .srow:first-child{border-top:0}
+.srow .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.srow .top > span{color:var(--text);font-size:11px}
+.srow output{
+  flex:none;min-width:50px;text-align:right;padding:1px 6px;
+  border:1px solid var(--line);border-radius:5px;background:rgba(10,14,22,0.5);
+  font-size:10px;font-variant-numeric:tabular-nums;color:var(--accent)
+}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:14px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{
+  height:3px;border-radius:2px;
+  background:linear-gradient(90deg,var(--accent) 0,#f87171 var(--pct,0%),rgba(255,255,255,0.08) var(--pct,0%),rgba(255,255,255,0.08) 100%);
+  box-shadow:0 0 4px rgba(239,68,68,0.1);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;
+  background:#fff;border:0;box-shadow:0 1px 4px rgba(0,0,0,0.6),0 0 4px rgba(239,68,68,0.3);
+  transition:transform .1s;
+}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.15);box-shadow:0 1px 4px rgba(0,0,0,0.6),0 0 8px rgba(239,68,68,0.5)}
+
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:2px 12px 10px}
+.chip{
+  position:relative;display:inline-flex;align-items:center;gap:5px;
+  height:22px;padding:0 8px;border:1px solid var(--line);border-radius:999px;
+  background:rgba(10,14,22,0.5);color:var(--muted);font-size:10px;cursor:pointer;
+  transition:all .12s;
+}
+.chip input{position:absolute;opacity:0;width:0;height:0}
+.chip::before{content:"";width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,0.1);transition:background .12s}
+.chip:hover{border-color:rgba(255,255,255,0.12);color:var(--text)}
+.chip:has(input:checked){border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.08);color:var(--text)}
+.chip:has(input:checked)::before{background:var(--accent)}
+
+.act{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;border-top:1px solid var(--hair)}
+.rows > .act:first-child{border-top:0}
+.act > span{display:flex;flex-direction:column;gap:2px}
+.act small{color:var(--faint);font-size:9px}
+.inline{display:flex;align-items:center;gap:6px;flex:none}
+
+.status{display:flex;align-items:baseline;gap:6px;padding:6px 0 2px;border-top:1px solid var(--hair);color:var(--muted);font-size:10px}
+.status output{color:var(--text)}
+.status output[data-bad="1"]{color:var(--warn)}
+
+.bind{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;border-top:1px solid var(--hair)}
+.bind button{
+  min-width:90px;height:24px;padding:0 10px;border:1px solid var(--line);border-radius:6px;
+  background:rgba(10,14,22,0.5);color:var(--text);cursor:pointer;font-size:10px;
+}
+.bind button:hover{border-color:var(--accent);color:var(--accent)}
+.bind button.arm{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+
+select{
+  height:24px;padding:0 6px;border:1px solid var(--line);border-radius:6px;
+  background:rgba(10,14,22,0.5);color:var(--text);cursor:pointer;font-size:11px;max-width:150px;
+}
+.swatch{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;border-top:1px solid var(--hair)}
+.rows > .swatch:first-child{border-top:0}
+.swatch .meta{display:flex;flex-direction:column;gap:1px}
+.swatch .hex{font-size:9px;color:var(--faint)}
+input[type=color]{
+  width:32px;height:22px;padding:0;border:1px solid var(--line);border-radius:5px;
+  background:rgba(10,14,22,0.5);cursor:pointer;
+}
+input[type=color]::-webkit-color-swatch-wrapper{padding:2px}
+input[type=color]::-webkit-color-swatch{border:0;border-radius:3px}
+input[type=number]{
+  width:64px;height:24px;padding:0 6px;border:1px solid var(--line);border-radius:6px;
+  background:rgba(10,14,22,0.5);color:var(--text);font-variant-numeric:tabular-nums;
+}
+
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;padding:2px 12px 10px}
+.legend span{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:10px}
+.legend i{width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+
+footer{
+  display:flex;align-items:center;gap:8px;flex:none;height:24px;
+  padding:0 12px;border-top:1px solid var(--line);background:rgba(8,10,16,0.5);
+  color:var(--faint);font-size:9px;
+}
+footer .dot{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,0.1);flex:none}
+footer .dot[data-live="1"]{background:var(--ok);box-shadow:0 0 4px rgba(79,214,160,0.4);animation:pulse 2s ease-in-out infinite}
+footer .keys{margin-left:auto;display:flex;gap:8px;align-items:center;white-space:nowrap}
+footer .keys b{font-weight:500;color:var(--muted)}
+#preview{display:none;padding:1px 6px;border:1px solid rgba(232,180,94,0.2);border-radius:999px;color:var(--warn);font-size:8px;letter-spacing:.06em;text-transform:uppercase}
+body[data-preview="1"] #preview{display:inline-block}
+#toast{
+  position:absolute;right:14px;bottom:34px;transform:translateY(6px);
+  max-width:70%;padding:6px 12px;border:1px solid rgba(255,255,255,0.08);border-radius:8px;
+  background:rgba(16,20,30,0.95);backdrop-filter:blur(12px);
+  color:var(--text);font-size:10px;box-shadow:0 6px 24px rgba(0,0,0,0.5);
+  opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
+}
+#toast.up{opacity:1;transform:translateY(0)}
+
+@media (max-width:780px){
+  .body{flex-direction:column}
+  nav{width:auto;flex-direction:row;gap:3px;overflow-x:auto;padding:6px 8px;border-right:0;border-bottom:1px solid var(--line)}
+  nav button{height:28px;padding:0 8px;flex:none;font-size:10px}
+  nav button .lbl{opacity:1}
+  nav:hover{width:auto}
+  .preview-panel{display:none}
+  .content{flex-direction:column}
+}
+@media (max-width:660px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .brand span{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:no-preference){main>section:not([hidden]){animation:arrive .12s ease-out}@keyframes arrive{from{opacity:.5;transform:translateY(2px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header id="head">
+    <div class="brand">
+      <img src="data:image/png;base64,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" alt="Exile RR" style="width:28px;height:28px;" aria-hidden="true">
+      <div><b>Exile RR</b><span>EXILE CHEATS</span></div>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill" id="pill" data-live="0" role="status"><i aria-hidden="true"></i><em>No game</em></span>
+    <div class="hact">
+      <button class="btn primary" id="save" type="button">Save</button>
+      <button class="btn" id="load" type="button">Load</button>
+      <button class="btn icon" id="close" type="button" aria-label="Close menu" title="Close (Esc)">&times;</button>
+    </div>
+  </header>
+
+  <div class="body">
+    <nav id="rail" role="tablist" aria-label="Menu sections">
+      <button type="button" role="tab" data-tab="players" aria-selected="true" tabindex="0">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="5.2" r="2.2"/><path d="M2.3 13.2c0-2 1.7-3.4 3.7-3.4s3.7 1.4 3.7 3.4"/><circle cx="11.6" cy="5.9" r="1.7"/><path d="M10.2 9.9c1.8 0 3.2 1.2 3.2 3.1"/></svg>
+        <span class="lbl">ESP</span>
+      </button>
+      <button type="button" role="tab" data-tab="aim" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="4.4"/><path d="M8 1.4v2.6M8 12v2.6M1.4 8h2.6M12 8h2.6"/></svg>
+        <span class="lbl">Aimbot</span>
+      </button>
+      <button type="button" role="tab" data-tab="loot" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 6.4 8 3l5.2 3.4v5.2L8 15 2.8 11.6V6.4Z"/><path d="M2.8 6.4 8 9.8l5.2-3.4M8 9.8V15" opacity=".55"/></svg>
+        <span class="lbl">Loot</span>
+      </button>
+      <button type="button" role="tab" data-tab="misc" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 2.5h3v3h-3zM2.5 10.5h3v3h-3zM10.5 10.5h3v3h-3z"/><path d="M8 5.5v2.5M4 10.5V9h8v1.5" opacity=".55"/></svg>
+        <span class="lbl">Misc</span>
+      </button>
+      <button type="button" role="tab" data-tab="config" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M13.4 8.6a1.2 1.2 0 0 0 .2-1.3l-.7-1.2a1.2 1.2 0 0 0-1.1-.5l-.6.1a5 5 0 0 0-.7-.4V4.7a1.2 1.2 0 0 0-.8-1.1L8.5 3a1.2 1.2 0 0 0-1.2.4l-.4.5a5 5 0 0 0-.8 0l-.4-.5A1.2 1.2 0 0 0 4.5 3l-1.2.6a1.2 1.2 0 0 0-.5 1.1v.6a5 5 0 0 0-.4.7H1.8a1.2 1.2 0 0 0-1.1.8L.3 8a1.2 1.2 0 0 0 .4 1.2l.5.4a5 5 0 0 0 0 .8l-.5.4"/></svg>
+        <span class="lbl">Config</span>
+      </button>
+      <button type="button" role="tab" data-tab="skins" aria-selected="false" tabindex="-1">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2C5.2 2 3 4.2 3 7c0 1.8 1 3.4 2.5 4.2V13a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1.8C12 10.4 13 8.8 13 7c0-2.8-2.2-5-5-5z"/><path d="M6 9.5h4" opacity=".55"/></svg>
+        <span class="lbl">Skins</span>
+      </button>
+    </nav>
+
+    <div class="content">
+    <main id="pages">
+
+      <section id="players" role="tabpanel" aria-label="ESP">
+        <div class="phead"><h1 data-i18n="players">ESP</h1><p data-i18n="players_desc">What the overlay draws around other characters.</p></div>
+        <div class="grid">
+          <article class="card"><h2 data-i18n="visibility">Visibility</h2><div class="rows">
+            <label class="row"><span>Enable overlay<small>Master switch for every ESP layer</small></span><input type="checkbox" data-key="enabled" checked><i class="sw"></i></label>
+            <label class="row"><span>Streamer mode<small>Exclude from Windows capture</small></span><input type="checkbox" data-key="streamer_mode"><i class="sw"></i></label>
+            <p id="capture-status" role="status" style="display:none">Capture: Off</p>
+            <p id="reader-status" role="status" style="display:none">Reader: Waiting</p>
+            <p id="overlay-fps" role="status" style="display:none">Overlay FPS: Measuring</p>
+            <label class="row"><span>Show own character</span><input type="checkbox" data-key="show_self"><i class="sw"></i></label>
+            <label class="row"><span>Clan members</span><input type="checkbox" data-key="show_clan" checked><i class="sw"></i></label>
+            <label class="row"><span>Police coworkers</span><input type="checkbox" data-key="show_police" checked><i class="sw"></i></label>
+          </div></article>
+          <article class="card"><h2 data-i18n="rendering">Rendering</h2><div class="rows">
+            <label class="row"><span>Boxes</span><input type="checkbox" data-key="show_box" checked><i class="sw"></i></label>
+            <label class="row"><span>Skeleton</span><input type="checkbox" data-key="show_skeleton" checked><i class="sw"></i></label>
+            <label class="row"><span>Head marker</span><input type="checkbox" data-key="show_head" checked><i class="sw"></i></label>
+            <label class="row"><span>Chams<small>Body highlight through geometry</small></span><input type="checkbox" data-key="cham_on"><i class="sw"></i></label>
+            <label class="row"><span>Names</span><input type="checkbox" data-key="show_name" checked><i class="sw"></i></label>
+            <label class="row"><span>Weapon</span><input type="checkbox" data-key="show_weapon" checked><i class="sw"></i></label>
+            <label class="row"><span>Distance</span><input type="checkbox" data-key="show_distance" checked><i class="sw"></i></label>
+            <label class="row"><span>Armor</span><input type="checkbox" data-key="show_armor" checked><i class="sw"></i></label>
+            <label class="row"><span>Crouching</span><input type="checkbox" data-key="show_crouch"><i class="sw"></i></label>
+            <label class="row"><span>Health</span><input type="checkbox" data-key="show_health"><i class="sw"></i></label>
+          </div></article>
+          <article class="card"><h2 data-i18n="cop_tracker">Cop Tracker</h2><div class="rows">
+            <label class="row"><span>Show cop count</span><input type="checkbox" data-key="show_cop_count" checked><i class="sw"></i></label>
+            <label class="srow"><span class="top"><span>Max cops</span><output></output></span><input type="range" min="1" max="20" step="1" value="8" data-key="cop_count_max"></label>
+          </div></article>
+          <article class="card"><h2 data-i18n="snaplines">Snaplines &amp; Health</h2><div class="rows">
+            <label class="row"><span>Snaplines</span><input type="checkbox" data-key="show_snaplines"><i class="sw"></i></label>
+            <div class="row" style="cursor:default"><span>Origin</span><select data-key="snapline_origin"><option value="0">Bottom</option><option value="1">Crosshair</option><option value="2">Top</option></select></div>
+            <label class="row"><span>Health bars</span><input type="checkbox" data-key="show_healthbar"><i class="sw"></i></label>
+          </div></article>
+          <article class="card"><h2 data-i18n="vehicles">Vehicles</h2><div class="rows">
+            <label class="row"><span>Vehicle chams</span><input type="checkbox" data-key="vehicle_chams"><i class="sw"></i></label>
+            <label class="row"><span>Markers</span><input type="checkbox" data-key="show_vehicle_markers"><i class="sw"></i></label>
+            <label class="row"><span>Occupants</span><input type="checkbox" data-key="show_vehicle_occupants"><i class="sw"></i></label>
+          </div></article>
+          <article class="card"><h2 data-i18n="ranges">Ranges</h2><div class="rows">
+            <label class="srow"><span class="top"><span>ESP range</span><output></output></span><input type="range" min="0" max="10000" step="100" value="10000" data-key="max_distance" data-scale="100" data-unit=" m"></label>
+            <label class="srow"><span class="top"><span>Skeleton range</span><output></output></span><input type="range" min="0" max="10000" step="100" value="10000" data-key="skel_distance" data-scale="100" data-unit=" m"></label>
+            <label class="srow"><span class="top"><span>Line width</span><output></output></span><input type="range" min="1" max="4" step="1" value="1" data-key="line_w" data-unit=" px"></label>
+          </div></article>
+          <article class="card"><h2 data-i18n="profiles">Profiles</h2><div class="rows">
+            <div class="row" style="cursor:default"><span>Load profile</span><select id="profile-list" style="min-width:100px"><option value="">Default</option></select></div>
+            <div class="act"><span>New profile</span><div class="inline"><input type="text" id="profile-name" placeholder="name" style="width:80px;height:24px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:rgba(10,14,22,0.5);color:var(--text);font-size:10px;"><button class="btn" id="profile-save" type="button">Save</button></div></div>
+            <div class="act"><span>Load selected</span><button class="btn" id="profile-load" type="button">Load</button></div>
+          </div></article>
+          <article class="card"><h2>Radar</h2><div class="rows">
+            <label class="row"><span>Show radar</span><input type="checkbox" data-key="radar_on" checked><i class="sw"></i></label>
+            <label class="row"><span>World markers</span><input type="checkbox" data-key="radar_world"><i class="sw"></i></label>
+            <label class="srow"><span class="top"><span>Range</span><output></output></span><input type="range" min="25" max="500" step="5" value="150" data-key="radar_range" data-unit=" m"></label>
+          </div></article>
+          <article class="card"><h2 data-i18n="colors">Colors</h2><div class="rows">
+            <div class="swatch"><span class="meta"><span>Default</span><span class="hex">#56A8FF</span></span><input type="color" value="#56a8ff" data-color="0"></div>
+            <div class="swatch"><span class="meta"><span>Downed</span><span class="hex">#FFFFFF</span></span><input type="color" value="#ffffff" data-color="5"></div>
+            <div class="swatch"><span class="meta"><span>Name</span><span class="hex">#FFFFFF</span></span><input type="color" value="#ffffff" data-color="6"></div>
+            <div class="swatch"><span class="meta"><span>Weapon</span><span class="hex">#FFFFFF</span></span><input type="color" value="#ffffff" data-color="7"></div>
+            <div class="swatch"><span class="meta"><span>Distance</span><span class="hex">#FFFFFF</span></span><input type="color" value="#ffffff" data-color="8"></div>
+            <div class="swatch"><span class="meta"><span>Armor</span><span class="hex">#FFFFFF</span></span><input type="color" value="#ffffff" data-color="9"></div>
+            <div class="swatch"><span class="meta"><span>Aim circle</span><span class="hex">#C5A7FF</span></span><input type="color" value="#c5a7ff" data-color="14"></div>
+          </div></article>
+        </div>
+      </section>
+
+      <section id="aim" role="tabpanel" aria-label="Aim" hidden>
+        <div class="phead"><h1 data-i18n="aim">Aimbot</h1><p data-i18n="aim_desc">Aim assist, silent aim, and recoil control.</p></div>
+        <div class="grid">
+          <article class="card"><h2 data-i18n="targeting">Targeting</h2><div class="rows">
+            <label class="row"><span>Aim assist<small>Hold the bound key</small></span><input type="checkbox" data-key="aa_on"><i class="sw"></i></label>
+            <label class="row"><span>Draw FOV circle</span><input type="checkbox" data-key="aa_show_fov" checked><i class="sw"></i></label>
+            <label class="row"><span>Visible only</span><input type="checkbox" data-key="aa_los_on"><i class="sw"></i></label>
+            <label class="row"><span>Closest first</span><input type="checkbox" data-key="aa_closest_first"><i class="sw"></i></label>
+            <label class="row"><span>Target clan</span><input type="checkbox" data-key="aa_target_clan"><i class="sw"></i></label>
+            <label class="row"><span>Target police</span><input type="checkbox" data-key="aa_target_police"><i class="sw"></i></label>
+            <label class="row"><span>Ignore knocked</span><input type="checkbox" data-key="aa_ignore_knocked" checked><i class="sw"></i></label>
+            <label class="row"><span>Ignore civilians</span><input type="checkbox" data-key="aa_ignore_civilian"><i class="sw"></i></label>
+          </div><div class="status"><span>LOS</span><output id="los">Off</output></div></article>
+          <article class="card"><h2 data-i18n="control">Control</h2><div class="rows">
+            <div class="row" style="cursor:default"><span>Target bone</span><select data-key="aa_bone"><option value="0">Head</option><option value="1">Neck</option><option value="2">Chest</option><option value="3">Pelvis</option><option value="4">Closest</option><option value="5">Arms</option><option value="6">Legs</option><option value="7">Face</option><option value="8">Hands</option><option value="9">Feet</option></select></div>
+            <div class="bind"><span>Hold key</span><button id="bind" type="button">Alt</button></div>
+            <label class="srow"><span class="top"><span>FOV radius</span><output></output></span><input type="range" min="30" max="600" step="5" value="150" data-key="aa_fov_px" data-unit=" px"></label>
+            <label class="srow"><span class="top"><span>Smoothing</span><output></output></span><input type="range" min="0" max="10" step="1" value="0" data-key="aa_smooth"></label>
+            <label class="srow"><span class="top"><span>Mouse cal</span><output></output></span><input type="range" min="10" max="2000" step="1" value="100" data-key="aa_aim_cal"></label>
+            <label class="srow"><span class="top"><span>Max range</span><output></output></span><input type="range" min="0" max="1000" step="10" value="0" data-key="aa_dist" data-unit=" m"></label>
+          </div></article>
+          <article class="card"><h2 data-i18n="humanization">Humanization</h2><div class="rows">
+            <label class="row"><span>Humanize aim</span><input type="checkbox" data-key="aim_humanize"><i class="sw"></i></label>
+            <label class="srow"><span class="top"><span>Curve strength</span><output></output></span><input type="range" min="1" max="10" step="1" value="3" data-key="aim_bezier"></label>
+            <label class="srow"><span class="top"><span>Jitter</span><output></output></span><input type="range" min="0" max="5" step="1" value="0" data-key="aim_jitter" data-unit=" px"></label>
+            <label class="row"><span>Prediction</span><input type="checkbox" data-key="aim_predict"><i class="sw"></i></label>
+          </div></article>
+          <article class="card"><h2>Weapon</h2><div class="rows">
+            <label class="row"><span>No recoil</span><input type="checkbox" data-key="no_recoil"><i class="sw"></i></label>
+            <p id="recoil-status" role="status">Recoil: Off</p>
+            <label class="row"><span>No spread</span><input type="checkbox" data-key="no_spread"><i class="sw"></i></label>
+            <p id="spread-status" role="status">Spread: Off</p>
+          </div></article>
+          <article class="card"><h2>Silent Aim</h2><div class="rows">
+            <label class="row"><span>Silent aim</span><input type="checkbox" data-key="sa_on"><i class="sw"></i></label>
+            <div class="bind"><span>Hold key</span><button id="sabind" type="button">Mouse 5</button></div>
+            <label class="srow"><span class="top"><span>FOV</span><output></output></span><input type="range" min="30" max="900" step="10" value="300" data-key="sa_fov_px" data-unit=" px"></label>
+            <div class="row" style="cursor:default"><span>Write path</span><select data-key="sa_mode"><option value="0">Look models</option><option value="1">Input angles</option><option value="2">Both</option></select></div>
+            <p id="sa-status" role="status">Silent: Off</p>
+          </div></article>
+        </div>
+      </section>
+
+      <section id="loot" role="tabpanel" aria-label="Loot" hidden>
+        <div class="phead"><h1 data-i18n="loot">Loot</h1><p data-i18n="loot_desc">World items, containers and nodes.</p></div>
+        <div class="grid">
+          <article class="card"><h2 data-i18n="sources">Sources</h2><div class="rows">
+            <label class="row"><span>Loose items</span><input type="checkbox" data-key="show_loot"><i class="sw"></i></label>
+            <label class="row"><span>Loot nodes</span><input type="checkbox" data-key="show_loot_nodes"><i class="sw"></i></label>
+            <label class="row"><span>Containers</span><input type="checkbox" data-key="show_containers"><i class="sw"></i></label>
+            <label class="row"><span>Doors</span><input type="checkbox" data-key="show_doors"><i class="sw"></i></label>
+            <label class="row"><span>Dropped loot</span><input type="checkbox" data-key="show_dropped_loot"><i class="sw"></i></label>
+            <label class="row"><span>Vehicle loot</span><input type="checkbox" data-key="show_vehicle_loot"><i class="sw"></i></label>
+            <div class="srow"><div class="top"><span>Loot range (m)</span><output>200</output></div><input type="range" data-key="loot_distance" min="0" max="1000" step="10"></div>
+          </div></article>
+          <article class="card"><h2 data-i18n="rarity_filter">Rarity Filter</h2>
+            <div class="chips">
+              <label class="chip"><input type="checkbox" data-key="loot_tier_none" checked>No rarity</label>
+              <label class="chip"><input type="checkbox" data-key="loot_tier_common" checked>Common</label>
+              <label class="chip"><input type="checkbox" data-key="loot_tier_uncommon" checked>Uncommon</label>
+              <label class="chip"><input type="checkbox" data-key="loot_tier_rare" checked>Rare</label>
+              <label class="chip"><input type="checkbox" data-key="loot_tier_epic" checked>Epic</label>
+              <label class="chip"><input type="checkbox" data-key="loot_tier_legendary" checked>Legendary</label>
+              <label class="chip"><input type="checkbox" data-key="loot_tier_exotic" checked>Exotic</label>
+            </div>
+          </article>
+          <article class="card"><h2>Fast Reveal</h2><div class="rows">
+            <label class="row"><span>Instant inventory reveal</span><input type="checkbox" data-key="instant_inventory_reveal"><i class="sw"></i></label>
+            <p id="reveal-status" role="status">Reveal: Off</p>
+          </div></article>
+        </div>
+      </section>
+
+      <section id="misc" role="tabpanel" aria-label="Misc" hidden>
+        <div class="phead"><h1 data-i18n="misc">Miscellaneous</h1><p data-i18n="misc_desc">Crosshair, triggerbot, overlay and FOV.</p></div>
+        <div class="grid">
+          <article class="card"><h2 data-i18n="crosshair">Crosshair</h2><div class="rows">
+            <label class="row"><span>Custom crosshair</span><input type="checkbox" data-key="crosshair_on"><i class="sw"></i></label>
+            <div class="row" style="cursor:default"><span>Style</span><select data-key="crosshair_style"><option value="0">Cross</option><option value="1">Dot</option><option value="2">Circle + Cross</option></select></div>
+            <label class="srow"><span class="top"><span>Size</span><output></output></span><input type="range" data-key="crosshair_size" min="2" max="20" step="1" value="6"></label>
+            <label class="srow"><span class="top"><span>Thickness</span><output></output></span><input type="range" data-key="crosshair_thick" min="1" max="4" step="1" value="1"></label>
+            <label class="srow"><span class="top"><span>Gap</span><output></output></span><input type="range" data-key="crosshair_gap" min="0" max="10" step="1" value="0"></label>
+          </div></article>
+          <article class="card"><h2 data-i18n="triggerbot">Triggerbot</h2><div class="rows">
+            <label class="row"><span>Enable triggerbot<small>Auto-fire when target in FOV</small></span><input type="checkbox" data-key="trigger_on"><i class="sw"></i></label>
+            <label class="srow"><span class="top"><span>FOV</span><output></output></span><input type="range" data-key="trigger_fov" min="2" max="100" step="1" value="10"></label>
+            <label class="srow"><span class="top"><span>Delay</span><output></output></span><input type="range" data-key="trigger_delay" min="0" max="500" step="10" value="50" data-unit=" ms"></label>
+            <div class="bind"><span>Trigger key</span><button data-bind="trigger_key">XBUTTON2</button></div>
+          </div></article>
+          <article class="card"><h2 data-i18n="overlay">Overlay</h2><div class="rows">
+            <label class="row"><span>Watermark<small>Show FPS, players, time</small></span><input type="checkbox" data-key="watermark_on"><i class="sw"></i></label>
+            <label class="row"><span>Spectator warning</span><input type="checkbox" data-key="spectator_warn"><i class="sw"></i></label>
+            <div class="bind"><span>Panic key</span><button data-bind="panic_key">HOME</button></div>
+          </div></article>
+          <article class="card"><h2 data-i18n="fov_changer">FOV Changer</h2><div class="rows">
+            <label class="row"><span>Override FOV<small>Write to game camera</small></span><input type="checkbox" data-key="fov_override"><i class="sw"></i></label>
+            <label class="srow"><span class="top"><span>FOV value</span><output></output></span><input type="range" data-key="fov_value" min="60" max="150" step="1" value="90"></label>
+          </div></article>
+        </div>
+      </section>
+
+      <section id="config" role="tabpanel" aria-label="Config" hidden>
+        <div class="phead"><h1 data-i18n="config">Configuration</h1><p data-i18n="config_desc">Hotkeys, players and language.</p></div>
+        <div class="grid">
+          <article class="card"><h2 data-i18n="hotkeys">Hotkeys</h2><div class="rows">
+            <div class="bind"><span>Menu toggle</span><button data-bind="hk_menu">F1</button></div>
+            <div class="bind"><span>ESP toggle</span><button data-bind="hk_esp">INSERT</button></div>
+            <div class="bind"><span>Quit</span><button data-bind="hk_quit">END</button></div>
+            <div class="bind"><span>Panic key</span><button data-bind="panic_key">HOME</button></div>
+          </div></article>
+          <article class="card"><h2 data-i18n="player_list">Player List</h2><div class="rows" id="player-list-rows">
+            <p style="color:var(--muted);font-size:10px;padding:6px 0" data-i18n="player_list_desc">Player list updates when game is running</p>
+          </div></article>
+          <article class="card"><h2 data-i18n="language">Language</h2><div class="rows">
+            <div class="row" style="cursor:default"><span data-i18n="select_language">Select language</span>
+              <select id="lang-select" style="min-width:120px">
+                <option value="en">English</option>
+                <option value="es">Espa&#241;ol</option>
+                <option value="vi">Ti&#7871;ng Vi&#7879;t</option>
+                <option value="zh">&#20013;&#25991;</option>
+                <option value="ja">&#26085;&#26412;&#35486;</option>
+                <option value="ko">&#54620;&#44397;&#50612;</option>
+              </select>
+            </div>
+          </div></article>
+        </div>
+      </section>
+
+      <section id="skins" role="tabpanel" aria-label="Skins" hidden>
+        <div class="phead"><h1>Skins</h1><p>Change your character and weapon appearance. Open the Skin Center in-game first.</p></div>
+        <div class="grid">
+          <article class="card"><h2>Character Skins</h2><div class="rows">
+            <div class="row" style="cursor:default"><span>Category</span>
+              <select id="skin-category" style="min-width:120px">
+                <option value="0">Outfit</option>
+                <option value="1">Hair</option>
+                <option value="2">Head</option>
+                <option value="3">Beard</option>
+                <option value="4">Face Marks</option>
+                <option value="5">Bag</option>
+                <option value="6">Mask</option>
+                <option value="7">Keychain</option>
+                <option value="8">Tattoo</option>
+                <option value="9">Hair Color</option>
+                <option value="10">Skin Color</option>
+                <option value="11">Eye Color</option>
+                <option value="12">Makeup</option>
+              </select>
+            </div>
+            <div class="row" style="cursor:default"><span>Skin</span>
+              <select id="skin-item" style="min-width:160px">
+                <option value="">Select category first</option>
+              </select>
+            </div>
+            <div class="act"><span>Apply selected skin</span>
+              <button class="btn primary" id="skin-apply" type="button">Apply</button>
+            </div>
+            <div class="act"><span>Restore original</span>
+              <button class="btn" id="skin-restore" type="button">Restore</button>
+            </div>
+            <p id="skin-status" style="color:var(--muted);font-size:10.5px;padding:4px 0">Open the Skin Center in-game to load skins</p>
+          </div></article>
+          <article class="card"><h2>Weapon Skins</h2><div class="rows">
+            <div class="row" style="cursor:default"><span>Weapon Skin</span>
+              <select id="weapon-skin-item" style="min-width:160px">
+                <option value="">Equip a weapon first</option>
+              </select>
+            </div>
+            <div class="act"><span>Apply weapon skin</span>
+              <button class="btn primary" id="weapon-skin-apply" type="button">Apply</button>
+            </div>
+            <p id="weapon-skin-status" style="color:var(--muted);font-size:10.5px;padding:4px 0">Equip a weapon to see available skins</p>
+          </div></article>
+        </div>
+      </section>
+
+    </main>
+
+    <div class="preview-panel">
+      <h3>PLAYER PREVIEW</h3>
+      <div class="sub">LIVE ESP PREVIEW</div>
+      <div class="preview-svg">
+        <svg viewBox="0 0 200 400" width="200" height="380" xmlns="http://www.w3.org/2000/svg">
+          <g id="prev-snapline"><line x1="100" y1="400" x2="100" y2="330" stroke="#4fd6a0" stroke-width="1" stroke-dasharray="4 3" opacity="0.5"/></g>
+          <g id="prev-box">
+            <line x1="55" y1="60" x2="80" y2="60" stroke="#4fd6a0" stroke-width="1.5"/>
+            <line x1="55" y1="60" x2="55" y2="85" stroke="#4fd6a0" stroke-width="1.5"/>
+            <line x1="145" y1="60" x2="120" y2="60" stroke="#4fd6a0" stroke-width="1.5"/>
+            <line x1="145" y1="60" x2="145" y2="85" stroke="#4fd6a0" stroke-width="1.5"/>
+            <line x1="55" y1="340" x2="80" y2="340" stroke="#4fd6a0" stroke-width="1.5"/>
+            <line x1="55" y1="340" x2="55" y2="315" stroke="#4fd6a0" stroke-width="1.5"/>
+            <line x1="145" y1="340" x2="120" y2="340" stroke="#4fd6a0" stroke-width="1.5"/>
+            <line x1="145" y1="340" x2="145" y2="315" stroke="#4fd6a0" stroke-width="1.5"/>
+          </g>
+          <g id="prev-healthbar">
+            <rect x="47" y="60" width="4" height="280" rx="2" fill="rgba(0,0,0,0.4)"/>
+            <rect x="47" y="60" width="4" height="210" rx="2" fill="#4fd6a0"/>
+          </g>
+          <g id="prev-skeleton">
+            <line x1="100" y1="80" x2="100" y2="130" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+            <line x1="100" y1="130" x2="100" y2="200" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+            <line x1="100" y1="130" x2="68" y2="175" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+            <line x1="100" y1="130" x2="132" y2="175" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+            <line x1="68" y1="175" x2="58" y2="220" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+            <line x1="132" y1="175" x2="142" y2="220" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+            <line x1="100" y1="200" x2="78" y2="270" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+            <line x1="100" y1="200" x2="122" y2="270" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+            <line x1="78" y1="270" x2="75" y2="330" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+            <line x1="122" y1="270" x2="125" y2="330" stroke="#4fd6a0" stroke-width="1" opacity="0.8"/>
+          </g>
+          <g opacity="0.15">
+            <ellipse cx="100" cy="72" rx="12" ry="14" fill="#8b94a6"/>
+            <path d="M82 90 C82 85 118 85 118 90 L120 130 C120 135 80 135 80 130 Z" fill="#8b94a6"/>
+            <path d="M80 130 L68 175 L58 220 L65 222 L78 178 L85 135" fill="#8b94a6"/>
+            <path d="M120 130 L132 175 L142 220 L135 222 L122 178 L115 135" fill="#8b94a6"/>
+            <path d="M85 200 L78 270 L75 335 L82 335 L85 272 L95 205" fill="#8b94a6"/>
+            <path d="M115 200 L122 270 L125 335 L118 335 L115 272 L105 205" fill="#8b94a6"/>
+          </g>
+          <g id="prev-head"><circle cx="100" cy="72" r="5" fill="#ef4444" opacity="0.9"/></g>
+          <g id="prev-name"><text x="100" y="48" text-anchor="middle" fill="#8b94a6" font-size="13" font-family="Rajdhani,sans-serif" font-weight="600">PLAYER</text></g>
+          <g id="prev-weapon" style="display:none"><text x="100" y="358" text-anchor="middle" fill="#e8b45e" font-size="11" font-family="Rajdhani,sans-serif">AK-47</text></g>
+          <g id="prev-distance"><text x="100" y="372" text-anchor="middle" fill="#ef4444" font-size="11" font-family="Rajdhani,sans-serif">125m</text></g>
+          <g id="prev-armor" style="display:none"><rect x="142" y="62" width="3" height="90" fill="rgba(0,0,0,0.4)" rx="1"/><rect x="142" y="62" width="3" height="90" fill="#5a82ff" rx="1"/></g>
+        </svg>
+      </div>
+      <div class="preview-btns">
+        <button id="pbtn-box" class="on" onclick="quickToggle('show_box')">Box</button>
+        <button id="pbtn-skel" class="on" onclick="quickToggle('show_skeleton')">Skel</button>
+        <button id="pbtn-head" class="on" onclick="quickToggle('show_head')">Head</button>
+        <button id="pbtn-snap" onclick="quickToggle('show_snaplines')">Snap</button>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <footer>
+    <span class="dot" id="fdot" aria-hidden="true"></span>
+    <span id="game">Waiting for game</span>
+    <span id="preview">Preview</span>
+    <span class="keys">
+      <span><b>F1</b> menu</span>
+      <span><b>Ins</b> overlay</span>
+      <span><b>End</b> exit</span>
+    </span>
+  </footer>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+"use strict";
+var bridge = window.chrome && window.chrome.webview;
+var send = function(message) { if (bridge) bridge.postMessage(message); };
+var $ = function(id) { return document.getElementById(id); };
+var all = function(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); };
+
+if (!bridge) document.body.dataset.preview = "1";
+
+var tabs = all("#rail [data-tab]");
+function activate(tab, focus) {
+  for (var i = 0; i < tabs.length; i++) {
+    var active = tabs[i] === tab;
+    tabs[i].setAttribute("aria-selected", String(active));
+    tabs[i].tabIndex = active ? 0 : -1;
+    var page = $(tabs[i].dataset.tab);
+    if (page) page.hidden = !active;
+  }
+  $("pages").scrollTop = 0;
+  if (focus) tab.focus();
+}
+for (var t = 0; t < tabs.length; t++) {
+  tabs[t].addEventListener("click", (function(tab) { return function() { activate(tab); }; })(tabs[t]));
+}
+$("rail").addEventListener("keydown", function(event) {
+  var index = tabs.indexOf(document.activeElement);
+  if (index < 0) return;
+  var next = -1;
+  if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (index + 1) % tabs.length;
+  else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+  else if (event.key === "Home") next = 0;
+  else if (event.key === "End") next = tabs.length - 1;
+  if (next >= 0) { event.preventDefault(); activate(tabs[next], true); }
+});
+
+var controls = all("[data-key]");
+
+function paintRange(input) {
+  var min = Number(input.min), max = Number(input.max), value = Number(input.value);
+  var percent = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  input.style.setProperty("--pct", percent.toFixed(2) + "%");
+  var output = input.parentElement.querySelector("output");
+  if (!output) return;
+  var unit = input.dataset.unit || "";
+  output.textContent = (unit === " m" && value === 0) ? "Unlimited" : value + unit;
+}
+
+function wire(input) {
+  if (input.type === "range") paintRange(input);
+  var eventName = input.type === "range" ? "input" : "change";
+  input.addEventListener(eventName, function() {
+    if (input.type === "range") paintRange(input);
+    var raw = input.type === "checkbox" ? (input.checked ? 1 : 0)
+                                       : Math.round(Number(input.value) * Number(input.dataset.scale || 1));
+    send("set:" + input.dataset.key + ":" + raw);
+  });
+}
+controls.forEach(wire);
+
+var swatches = all("[data-color]");
+for (var s = 0; s < swatches.length; s++) {
+  swatches[s].addEventListener("input", (function(input) { return function() {
+    var hex = input.value;
+    var pairs = hex.slice(1).match(/../g) || ["00", "00", "00"];
+    var rgb = pairs.map(function(pair) { return parseInt(pair, 16); });
+    var meta = input.parentElement.querySelector(".hex");
+    if (meta) meta.textContent = hex.toUpperCase();
+    send("col:" + input.dataset.color + ":" + rgb.join(","));
+  }; })(swatches[s]));
+}
+
+var keyNames = {
+  1: "LMB", 2: "RMB", 4: "MMB", 5: "Mouse 4", 6: "Mouse 5", 9: "Tab",
+  16: "Shift", 17: "Ctrl", 18: "Alt", 20: "Caps", 32: "Space",
+  13: "Enter", 27: "Esc", 192: "`", 189: "-", 187: "="
+};
+var aimKey = 0x12, binding = false;
+var saKey = 0x06, saBinding = false;
+
+function keyName(value) {
+  if (value >= 112 && value <= 123) return "F" + (value - 111);
+  if (value >= 48 && value <= 90) return String.fromCharCode(value);
+  return keyNames[value] || "VK " + value;
+}
+function paintKey() {
+  var button = $("bind");
+  button.textContent = binding ? "Press key..." : keyName(aimKey);
+  button.classList.toggle("arm", binding);
+}
+function paintSaKey() {
+  var button = $("sabind");
+  button.textContent = saBinding ? "Press key..." : keyName(saKey);
+  button.classList.toggle("arm", saBinding);
+}
+function chooseKey(key) {
+  if (saBinding) { saKey = key; saBinding = false; paintSaKey(); send("set:sa_key:" + key); return; }
+  aimKey = key; binding = false; paintKey(); send("set:aa_key:" + key);
+}
+$("bind").addEventListener("click", function() { binding = !binding; saBinding = false; paintKey(); paintSaKey(); });
+$("sabind").addEventListener("click", function() { saBinding = !saBinding; binding = false; paintKey(); paintSaKey(); });
+
+window.addEventListener("keydown", function(event) {
+  if (!binding && !saBinding) return;
+  event.preventDefault(); event.stopPropagation();
+  if (event.key === "Escape") { binding = false; saBinding = false; paintKey(); paintSaKey(); }
+  else if (event.keyCode) chooseKey(event.keyCode);
+}, true);
+
+window.addEventListener("mousedown", function(event) {
+  if (!binding && !saBinding) return;
+  var key = [1, 4, 2, 5, 6][event.button];
+  if (key) { event.preventDefault(); chooseKey(key); }
+}, true);
+
+$("save").addEventListener("click", function() { send("act:save"); });
+$("load").addEventListener("click", function() { send("act:load"); });
+
+$("profile-save").addEventListener("click", function() {
+  var name = $("profile-name").value.replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!name) { toast("Enter a profile name"); return; }
+  send("act:save_profile:" + name);
+  var sel = $("profile-list");
+  var exists = false;
+  for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === name) { exists = true; break; }
+  if (!exists) { var opt = document.createElement("option"); opt.value = name; opt.textContent = name; sel.appendChild(opt); }
+  sel.value = name;
+  toast("Profile saved: " + name);
+});
+$("profile-load").addEventListener("click", function() {
+  var name = $("profile-list").value;
+  if (!name) { send("act:load"); toast("Loaded defaults"); return; }
+  send("act:load_profile:" + name);
+  toast("Profile loaded: " + name);
+});
+$("close").addEventListener("click", function() { send("close:"); });
+
+var head = $("head");
+var drag = null;
+head.addEventListener("pointerdown", function(event) {
+  if (event.target.closest("button, input, select")) return;
+  drag = [event.screenX, event.screenY];
+  head.classList.add("dragging");
+  head.setPointerCapture(event.pointerId);
+});
+head.addEventListener("pointermove", function(event) {
+  if (!drag) return;
+  send("drag:" + [event.screenX, event.screenY, event.screenX - drag[0], event.screenY - drag[1]].join(","));
+});
+function endDrag() { if (drag) send("dragend:"); drag = null; head.classList.remove("dragging"); }
+head.addEventListener("pointerup", endDrag);
+head.addEventListener("pointercancel", endDrag);
+
+var toastTimer = 0;
+function toast(text) {
+  var box = $("toast"); box.textContent = text; box.classList.add("up");
+  clearTimeout(toastTimer); toastTimer = setTimeout(function() { box.classList.remove("up"); }, 2400);
+}
+
+function applyState(config) {
+  for (var i = 0; i < controls.length; i++) {
+    var input = controls[i];
+    var value = config[input.dataset.key];
+    if (value === undefined || value === null) continue;
+    if (input.type === "checkbox") input.checked = Boolean(value);
+    else input.value = value / Number(input.dataset.scale || 1);
+    if (input.type === "range") paintRange(input);
+  }
+  if (config.colors) {
+    for (var j = 0; j < swatches.length; j++) {
+      var rgb = config.colors[swatches[j].dataset.color];
+      if (!rgb) continue;
+      var hex = "#" + rgb.map(function(v) { return v.toString(16).padStart(2, "0"); }).join("");
+      swatches[j].value = hex;
+      var meta = swatches[j].parentElement.querySelector(".hex");
+      if (meta) meta.textContent = hex.toUpperCase();
+    }
+  }
+  if (typeof config.aa_key === "number") { aimKey = config.aa_key; paintKey(); }
+  if (typeof config.sa_key === "number") { saKey = config.sa_key; paintSaKey(); }
+  updatePreview();
+}
+
+function applyTelem(state) {
+  $("overlay-fps").textContent = "Overlay FPS: " + Number(state.overlay_fps || 0);
+  $("reader-status").textContent = "Reader: " + (state.reader_status || "Waiting") +
+    (state.backend ? " | Connected" : " | Offline") +
+    (state.startup_ms ? " | Init " + state.startup_ms + "ms" : "");
+  var capture = [state.capture_menu, state.capture_overlay];
+  $("capture-status").textContent = capture.some(function(v){return v===-1})
+    ? "Capture: Failed" : capture.every(function(v){return v===1})
+    ? "Capture: Excluded" : "Capture: Off";
+  var lives = Boolean(state.pid);
+  var targets = Number(state.targets || 0);
+  var pill = $("pill");
+  pill.dataset.live = lives ? "1" : "0";
+  pill.querySelector("em").textContent = lives
+    ? (targets === 0 ? "Scanning..." : targets + " players") : "No game";
+  $("fdot").dataset.live = lives ? "1" : "0";
+  $("game").textContent = lives ? "PID " + state.pid : "Waiting for game";
+  $("los").textContent = ["Off", "Loading", "Ready"][state.los] || "Off";
+  $("los").dataset.bad = state.los === 1 ? "1" : "0";
+  var revealState = Number(state.reveal_state || 0);
+  var revealFields = Number(state.reveal_fields || 0);
+  $("reveal-status").textContent = "Reveal: " +
+    (revealState === 2 ? "Active (" + revealFields + " timers)"
+     : revealState === 1 ? "Searching" : revealState === 3 ? "Not found" : "Off");
+  var recoilLabel = function(v) { return ({0:"Off",5:"Menu",6:"Unfocused",7:"Invalid",8:"Stale",9:"Waiting",10:"Active",11:"Failed"})[Number(v||0)]||"?"; };
+  var weaponLabel = function(v) { return ["Off","Verified","Unavailable","Refused","Visual only","Menu","Unfocused","Invalid","Stale"][Number(v||0)]||"?"; };
+  $("recoil-status").textContent = "Recoil: " + recoilLabel(state.recoil_state);
+  $("spread-status").textContent = "Spread: " + weaponLabel(state.spread_state);
+  var saState = Number(state.sa_state || 0);
+  var saWrites = Number(state.sa_writes || 0);
+  $("sa-status").textContent = "Silent: " +
+    (saState === 1 ? "Aiming (" + saWrites + " writes)" : saState === 2 ? "No target"
+     : saState === 3 ? "Refused" : saState === 4 ? "Resolving" : "Off");
+}
+
+bridge && bridge.addEventListener("message", function(event) {
+  var data = String(event.data || "");
+  var cut = data.indexOf(":");
+  var kind = cut < 0 ? data : data.slice(0, cut);
+  var payload = cut < 0 ? "" : data.slice(cut + 1);
+  if (kind === "toast") { toast(payload); return; }
+  if (kind === "state") { try { applyState(JSON.parse(payload)); } catch (e) { toast("Bad state"); } return; }
+  if (kind === "telem") { try { applyTelem(JSON.parse(payload)); } catch (e) {} }
+  if (kind === "skin_catalog") {
+    try {
+      var items = JSON.parse(payload);
+      while (skinItem.options.length > 0) skinItem.remove(0);
+      if (items.length === 0) {
+        var o = document.createElement("option"); o.value = ""; o.textContent = "No skins found"; skinItem.appendChild(o);
+        skinStatus.textContent = "Open Skin Center in-game first";
+      } else {
+        for (var si = 0; si < items.length; si++) {
+          var o = document.createElement("option"); o.value = items[si].addr; o.textContent = items[si].name; skinItem.appendChild(o);
+        }
+        skinStatus.textContent = items.length + " skins loaded";
+      }
+    } catch(e) { skinStatus.textContent = "Error loading skins"; }
+    return;
+  }
+  if (kind === "weapon_catalog") {
+    try {
+      var items = JSON.parse(payload);
+      while (wpnItem.options.length > 0) wpnItem.remove(0);
+      for (var wi = 0; wi < items.length; wi++) {
+        var o = document.createElement("option"); o.value = items[wi].addr; o.textContent = items[wi].name; wpnItem.appendChild(o);
+      }
+      wpnStatus.textContent = items.length + " weapon skins loaded";
+    } catch(e) {}
+    return;
+  }
+  if (kind === "skin_result") { skinStatus.textContent = payload; return; }
+  if (kind === "weapon_result") { wpnStatus.textContent = payload; return; }
+  if (kind === "profiles") {
+    try {
+      var list = JSON.parse(payload);
+      var sel = $("profile-list");
+      while (sel.options.length > 1) sel.remove(1);
+      for (var pi = 0; pi < list.length; pi++) {
+        var opt = document.createElement("option");
+        opt.value = list[pi]; opt.textContent = list[pi];
+        sel.appendChild(opt);
+      }
+    } catch (e) {}
+  }
+});
+
+window.addEventListener("keydown", function(event) {
+  if (binding || event.key !== "Escape") return;
+  send("close:");
+});
+
+function updatePreview() {
+  var b = function(k) { var el = document.querySelector('[data-key="'+k+'"]'); return el && el.checked; };
+  var map = {
+    'prev-box': b('show_box'),
+    'prev-skeleton': b('show_skeleton'),
+    'prev-head': b('show_head'),
+    'prev-name': b('show_name'),
+    'prev-distance': b('show_distance'),
+    'prev-healthbar': b('show_healthbar'),
+    'prev-snapline': b('show_snaplines'),
+    'prev-weapon': b('show_weapon'),
+    'prev-armor': b('show_armor')
+  };
+  for (var id in map) {
+    var el = $(id);
+    if (el) el.style.display = map[id] ? '' : 'none';
+  }
+  var btns = {
+    'pbtn-box': b('show_box'),
+    'pbtn-skel': b('show_skeleton'),
+    'pbtn-head': b('show_head'),
+    'pbtn-snap': b('show_snaplines')
+  };
+  for (var bid in btns) {
+    var be = $(bid);
+    if (be) be.classList.toggle('on', btns[bid]);
+  }
+}
+
+function quickToggle(key) {
+  var el = document.querySelector('[data-key="'+key+'"]');
+  if (el) { el.checked = !el.checked; el.dispatchEvent(new Event('change')); }
+  updatePreview();
+}
+
+document.addEventListener('change', function(e) { if (e.target.type === 'checkbox') updatePreview(); });
+setTimeout(updatePreview, 100);
+
+var skinCat = $("skin-category");
+var skinItem = $("skin-item");
+var skinApply = $("skin-apply");
+var skinRestore = $("skin-restore");
+var skinStatus = $("skin-status");
+var wpnItem = $("weapon-skin-item");
+var wpnApply = $("weapon-skin-apply");
+var wpnStatus = $("weapon-skin-status");
+
+if (skinCat) skinCat.addEventListener("change", function() {
+  send("act:skin_catalog:" + skinCat.value);
+  skinStatus.textContent = "Loading skins...";
+});
+if (skinApply) skinApply.addEventListener("click", function() {
+  var v = skinItem.value;
+  if (!v) { skinStatus.textContent = "Select a skin first"; return; }
+  send("act:skin_apply:" + skinCat.value + ":" + v);
+  skinStatus.textContent = "Applying...";
+});
+if (skinRestore) skinRestore.addEventListener("click", function() {
+  send("act:skin_restore:");
+  skinStatus.textContent = "Restored";
+});
+if (wpnApply) wpnApply.addEventListener("click", function() {
+  var v = wpnItem.value;
+  if (!v) { wpnStatus.textContent = "Select a skin first"; return; }
+  send("act:weapon_skin_apply:" + v);
+  wpnStatus.textContent = "Applying...";
+});
+
+var LANG = {
+  en: {
+    players:"ESP", players_desc:"What the overlay draws around other characters.",
+    visibility:"Visibility", cop_tracker:"Cop Tracker", profiles:"Profiles",
+    rendering:"Rendering", snaplines:"Snaplines & Health", vehicles:"Vehicles", ranges:"Ranges",
+    loot:"Loot", loot_desc:"World items, containers and nodes.", sources:"Sources", rarity_filter:"Rarity Filter",
+    aim:"Aimbot", aim_desc:"Aim assist, silent aim, and recoil control.",
+    targeting:"Targeting", control:"Control", humanization:"Humanization",
+    colors:"Colors",
+    misc:"Miscellaneous", misc_desc:"Crosshair, triggerbot, overlay and FOV.",
+    crosshair:"Crosshair", triggerbot:"Triggerbot", overlay:"Overlay", fov_changer:"FOV Changer",
+    config:"Configuration", config_desc:"Hotkeys, players and language.",
+    hotkeys:"Hotkeys", player_list:"Player List",
+    player_list_desc:"Player list updates when game is running",
+    language:"Language", select_language:"Select language",
+    save:"Save", load:"Load"
+  },
+  es: {
+    players:"ESP", players_desc:"Lo que el overlay dibuja alrededor de otros personajes.",
+    visibility:"Visibilidad", cop_tracker:"Rastreo", profiles:"Perfiles",
+    rendering:"Renderizado", snaplines:"Líneas", vehicles:"Vehículos", ranges:"Rangos",
+    loot:"Botín", loot_desc:"Objetos, contenedores y nodos.", sources:"Fuentes", rarity_filter:"Filtro",
+    aim:"Puntería", aim_desc:"Asistencia de puntería y control.",
+    targeting:"Objetivos", control:"Control", humanization:"Humanización",
+    colors:"Colores",
+    misc:"Varios", misc_desc:"Mira, triggerbot, utilidades y FOV.",
+    crosshair:"Mira", triggerbot:"Triggerbot", overlay:"Overlay", fov_changer:"Cambiar FOV",
+    config:"Configuración", config_desc:"Teclas e información.",
+    hotkeys:"Teclas", player_list:"Jugadores",
+    player_list_desc:"Se actualiza con el juego activo",
+    language:"Idioma", select_language:"Seleccionar idioma",
+    save:"Guardar", load:"Cargar"
+  },
+  vi: {
+    players:"ESP", visibility:"Hiển thị", rendering:"Kết xuất",
+    loot:"Vật phẩm", aim:"Ngắm", misc:"Khác", config:"Cài đặt",
+    hotkeys:"Phím tắt", language:"Ngôn ngữ", save:"Lưu", load:"Tải"
+  },
+  zh: {
+    players:"ESP", visibility:"可见性", rendering:"渲染",
+    loot:"物品", aim:"瞄准", misc:"杂项", config:"配置",
+    hotkeys:"快捷键", language:"语言", save:"保存", load:"加载"
+  },
+  ja: {
+    players:"ESP", visibility:"表示", rendering:"レンダリング",
+    loot:"ルート", aim:"エイム", misc:"その他", config:"設定",
+    hotkeys:"ホットキー", language:"言語", save:"保存", load:"読み込み"
+  },
+  ko: {
+    players:"ESP", visibility:"가시성", rendering:"렌더링",
+    loot:"전리품", aim:"에임", misc:"기타", config:"설정",
+    hotkeys:"단축키", language:"언어", save:"저장", load:"불러오기"
+  }
+};
+function setLang(code) {
+  var dict = LANG[code] || LANG.en;
+  var fb = LANG.en;
+  document.querySelectorAll("[data-i18n]").forEach(function(el) {
+    var k = el.dataset.i18n;
+    var t = dict[k] || fb[k];
+    if (t) el.textContent = t;
+  });
+  document.documentElement.lang = code;
+  try { localStorage.setItem("exile_lang", code); } catch(e){}
+}
+var langSel = document.getElementById("lang-select");
+if (langSel) {
+  var savedLang = "en";
+  try { savedLang = localStorage.getItem("exile_lang") || "en"; } catch(e){}
+  langSel.value = savedLang;
+  if (savedLang !== "en") setLang(savedLang);
+  langSel.addEventListener("change", function() { setLang(this.value); });
+}
+
+paintKey();
+send("hello:");
+
+var linked = tabs.find(function(tab) { return "#" + tab.dataset.tab === location.hash; });
+if (linked) { activate(linked); requestAnimationFrame(function() { $("pages").scrollTop = 0; }); }
+window.addEventListener("hashchange", function() {
+  var target = tabs.find(function(tab) { return "#" + tab.dataset.tab === location.hash; });
+  if (target) activate(target);
+});
+</script>
+</body>
+</html>
