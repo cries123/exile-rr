@@ -3,6 +3,7 @@
 #include <shellapi.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <tlhelp32.h>
 #include "rr_loader.h"
 #include "rr_crypt.h"
 #include "rr_update.h"
@@ -99,6 +100,25 @@ static int try_scm_load(const char* sys_path) {
     char sn[16];
     xdec(sn, (const unsigned char[]){0x21,0x10,0x07,0x25,0x0E,0x16,0x1A}, 7, 0x73);
 
+    /* Clean up any stale service entry from a prior run. If the service is
+       already running we can reuse it immediately. */
+    SC_HANDLE existing = OpenServiceA(scm, sn, SERVICE_ALL_ACCESS);
+    if (existing) {
+        SERVICE_STATUS ss;
+        if (QueryServiceStatus(existing, &ss)) {
+            if (ss.dwCurrentState == SERVICE_RUNNING) {
+                log_msg("scm: service already running, reusing\n");
+                DeleteService(existing);
+                CloseServiceHandle(existing);
+                CloseServiceHandle(scm);
+                return 1;
+            }
+        }
+        DeleteService(existing);
+        CloseServiceHandle(existing);
+        Sleep(200);
+    }
+
     SC_HANDLE svc = CreateServiceA(scm, sn, sn,
                                    SERVICE_ALL_ACCESS,
                                    SERVICE_KERNEL_DRIVER,
@@ -106,9 +126,22 @@ static int try_scm_load(const char* sys_path) {
                                    SERVICE_ERROR_IGNORE,
                                    sys_path,
                                    NULL, NULL, NULL, NULL, NULL);
-    DWORD create_err = GetLastError();
+    DWORD create_err = svc ? 0 : GetLastError();
     log_msg("scm: CreateService result=%p error=%lu\n", (void*)svc, create_err);
 
+    if (!svc && create_err == ERROR_SERVICE_MARKED_FOR_DELETE) {
+        log_msg("scm: service marked for delete, retrying...\n");
+        Sleep(1000);
+        svc = CreateServiceA(scm, sn, sn,
+                             SERVICE_ALL_ACCESS,
+                             SERVICE_KERNEL_DRIVER,
+                             SERVICE_DEMAND_START,
+                             SERVICE_ERROR_IGNORE,
+                             sys_path,
+                             NULL, NULL, NULL, NULL, NULL);
+        create_err = svc ? 0 : GetLastError();
+        log_msg("scm: retry result=%p error=%lu\n", (void*)svc, create_err);
+    }
     if (!svc && create_err == ERROR_SERVICE_EXISTS) {
         svc = OpenServiceA(scm, sn, SERVICE_ALL_ACCESS);
         log_msg("scm: OpenService (exists) result=%p error=%lu\n", (void*)svc, GetLastError());
@@ -289,6 +322,11 @@ static int ci_policy_exists(void) {
     return attr != INVALID_FILE_ATTRIBUTES;
 }
 
+static int blocklist_policy_exists(void) {
+    DWORD attr = GetFileAttributesA("C:\\Windows\\System32\\CodeIntegrity\\driversipolicy.p7b");
+    return attr != INVALID_FILE_ATTRIBUTES;
+}
+
 static int set_reg_dword(const char* path, const char* name, DWORD val) {
     HKEY key;
     if (RegCreateKeyExA(HKEY_LOCAL_MACHINE, path, 0, NULL, 0, KEY_WRITE, NULL, &key, NULL) != ERROR_SUCCESS)
@@ -383,9 +421,9 @@ static int run_auto_setup(void) {
     int changes = 0;
 
     /* 1. Disable Vulnerable Driver Blocklist */
-    if (get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
+    if (get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Policy",
                       "VulnerableDriverBlocklistEnable", 1) != 0) {
-        set_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
+        set_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Policy",
                       "VulnerableDriverBlocklistEnable", 0);
         log_msg("setup: disabled VulnerableDriverBlocklist\n");
         changes++;
@@ -509,7 +547,7 @@ static int run_auto_setup(void) {
     char task_cmd[1024];
     snprintf(task_cmd, sizeof(task_cmd),
         "cmd /c schtasks /create /tn \"ExileRR_Maintain\" /tr \""
-        "cmd /c reg add HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Config "
+        "cmd /c reg add HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy "
         "/v VulnerableDriverBlocklistEnable /t REG_DWORD /d 0 /f "
         "& reg add HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Real-Time Protection "
         "/v DisableRealtimeMonitoring /t REG_DWORD /d 1 /f "
@@ -630,6 +668,51 @@ int rr_run_setup(char* result_msg, int max) {
     return changes > 0 ? 1 : 2;
 }
 
+static int ac_service_running(const char* name) {
+    SC_HANDLE scm = OpenSCManagerA(NULL, NULL, SC_MANAGER_CONNECT);
+    if (!scm) return 0;
+    SC_HANDLE svc = OpenServiceA(scm, name, SERVICE_QUERY_STATUS);
+    int running = 0;
+    if (svc) {
+        SERVICE_STATUS ss;
+        if (QueryServiceStatus(svc, &ss) && ss.dwCurrentState == SERVICE_RUNNING)
+            running = 1;
+        CloseServiceHandle(svc);
+    }
+    CloseServiceHandle(scm);
+    return running;
+}
+
+static int ac_resident(void) {
+    const char* names[] = {"EasyAntiCheat", "EasyAntiCheat_EOS", "BEService", NULL};
+    for (int i = 0; names[i]; i++)
+        if (ac_service_running(names[i])) return 1;
+    return 0;
+}
+
+int rr_wait_for_game(const char* exe_name, int timeout_ms) {
+    int polls = timeout_ms / 500;
+    if (polls < 1) polls = 1;
+    for (int i = 0; i < polls; i++) {
+        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snap != INVALID_HANDLE_VALUE) {
+            PROCESSENTRY32A pe;
+            pe.dwSize = sizeof(pe);
+            if (Process32FirstA(snap, &pe)) {
+                do {
+                    if (_stricmp(pe.szExeFile, exe_name) == 0) {
+                        CloseHandle(snap);
+                        return (int)pe.th32ProcessID;
+                    }
+                } while (Process32NextA(snap, &pe));
+            }
+            CloseHandle(snap);
+        }
+        if (i < polls - 1) Sleep(500);
+    }
+    return 0;
+}
+
 int rr_load_driver(void) {
     if (device_exists()) return 1;
 
@@ -723,13 +806,20 @@ int rr_load_driver(void) {
     int dma_prot = is_dma_protection();
     int hyper = is_hypervisor();
     int cipol = ci_policy_exists();
-    log_msg("SecureBoot=%d  HVCI=%d  DMA=%d  Hypervisor=%d  CIPolicy=%d\n",
-        sb, hvci, dma_prot, hyper, cipol);
+    int blpol = blocklist_policy_exists();
+    log_msg("SecureBoot=%d  HVCI=%d  DMA=%d  Hypervisor=%d  CIPolicy=%d  DriverBlocklist=%d\n",
+        sb, hvci, dma_prot, hyper, cipol, blpol);
+
+    /* Anti-cheat service state */
+    int eac = ac_service_running("EasyAntiCheat");
+    int eac_eos = ac_service_running("EasyAntiCheat_EOS");
+    int be = ac_service_running("BEService");
+    log_msg("AntiCheat: EAC=%d  EAC_EOS=%d  BattlEye=%d\n", eac, eac_eos, be);
 
     /* Registry state before setup */
     log_msg("Pre-setup registry:\n");
     log_msg("  VulnerableDriverBlocklist=%d\n",
-        get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
+        get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Policy",
                       "VulnerableDriverBlocklistEnable", -1));
     log_msg("  VBS=%d\n",
         get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
@@ -760,7 +850,7 @@ int rr_load_driver(void) {
     /* Registry state after setup */
     log_msg("Post-setup registry:\n");
     log_msg("  VulnerableDriverBlocklist=%d\n",
-        get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
+        get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Policy",
                       "VulnerableDriverBlocklistEnable", -1));
     log_msg("  VBS=%d\n",
         get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
