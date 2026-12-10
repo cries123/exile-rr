@@ -286,7 +286,28 @@ static int is_hypervisor(void) {
 
 static int ci_policy_exists(void) {
     DWORD attr = GetFileAttributesA("C:\\Windows\\System32\\CodeIntegrity\\SIPolicy.p7b");
+    if (attr != INVALID_FILE_ATTRIBUTES) return 1;
+    attr = GetFileAttributesA("C:\\Windows\\System32\\CodeIntegrity\\driversipolicy.p7b");
     return attr != INVALID_FILE_ATTRIBUTES;
+}
+
+static int is_asr_blocking_drivers(void) {
+    DWORD val = 0, sz = sizeof(val);
+    HKEY key;
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE,
+        "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\ASR\\Rules",
+        0, KEY_READ, &key) == ERROR_SUCCESS) {
+        sz = sizeof(val);
+        if (RegGetValueA(HKEY_LOCAL_MACHINE,
+            "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\ASR\\Rules",
+            "56a863a9-875e-4185-98a7-b882c64b5ce5",
+            RRF_RT_DWORD, NULL, &val, &sz) == ERROR_SUCCESS) {
+            RegCloseKey(key);
+            return val == 1;
+        }
+        RegCloseKey(key);
+    }
+    return 0;
 }
 
 static int set_reg_dword(const char* path, const char* name, DWORD val) {
@@ -302,6 +323,27 @@ static int get_reg_dword(const char* path, const char* name, DWORD fallback) {
     DWORD val = fallback, sz = sizeof(val);
     RegGetValueA(HKEY_LOCAL_MACHINE, path, name, RRF_RT_DWORD, NULL, &val, &sz);
     return val;
+}
+
+static int ac_resident(void) {
+    SC_HANDLE scm = OpenSCManagerA(NULL, NULL, SC_MANAGER_CONNECT);
+    if (!scm) return 0;
+    const char* ac_names[] = {"EasyAntiCheat", "EasyAntiCheat_EOS", "BEService", NULL};
+    for (int i = 0; ac_names[i]; i++) {
+        SC_HANDLE svc = OpenServiceA(scm, ac_names[i], SERVICE_QUERY_STATUS);
+        if (svc) {
+            SERVICE_STATUS ss;
+            if (QueryServiceStatus(svc, &ss) && ss.dwCurrentState == SERVICE_RUNNING) {
+                CloseServiceHandle(svc);
+                CloseServiceHandle(scm);
+                log_msg("ac_resident: %s is RUNNING\n", ac_names[i]);
+                return 1;
+            }
+            CloseServiceHandle(svc);
+        }
+    }
+    CloseServiceHandle(scm);
+    return 0;
 }
 
 static int is_real_admin(void) {
@@ -382,13 +424,33 @@ static int detect_third_party_av(char* name_out, int max) {
 static int run_auto_setup(void) {
     int changes = 0;
 
-    /* 1. Disable Vulnerable Driver Blocklist */
-    if (get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
-                      "VulnerableDriverBlocklistEnable", 1) != 0) {
-        set_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
-                      "VulnerableDriverBlocklistEnable", 0);
-        log_msg("setup: disabled VulnerableDriverBlocklist\n");
-        changes++;
+    /* 1. Disable Vulnerable Driver Blocklist
+     * On Win10 19041+ the blocklist is on by default even when the value
+     * is absent. Missing = on, so we must write 0 explicitly. */
+    {
+        DWORD bl_val = 1;
+        DWORD bl_sz = sizeof(bl_val);
+        LONG bl_rc = RegGetValueA(HKEY_LOCAL_MACHINE,
+            "SYSTEM\\CurrentControlSet\\Control\\CI\\Policy",
+            "VulnerableDriverBlocklistEnable", RRF_RT_DWORD, NULL, &bl_val, &bl_sz);
+        int bl_missing = (bl_rc != ERROR_SUCCESS);
+        int bl_on = bl_missing || (bl_val != 0);
+        log_msg("setup: blocklist value=%lu missing=%d on=%d\n", bl_val, bl_missing, bl_on);
+        if (bl_on) {
+            set_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Policy",
+                          "VulnerableDriverBlocklistEnable", 0);
+            DWORD verify = 1, vsz = sizeof(verify);
+            RegGetValueA(HKEY_LOCAL_MACHINE,
+                "SYSTEM\\CurrentControlSet\\Control\\CI\\Policy",
+                "VulnerableDriverBlocklistEnable", RRF_RT_DWORD, NULL, &verify, &vsz);
+            log_msg("setup: blocklist after write=%lu\n", verify);
+            if (verify == 0) {
+                log_msg("setup: disabled VulnerableDriverBlocklist\n");
+                changes++;
+            } else {
+                log_msg("setup: WARNING - failed to disable blocklist\n");
+            }
+        }
     }
 
     /* VBS */
@@ -509,7 +571,7 @@ static int run_auto_setup(void) {
     char task_cmd[1024];
     snprintf(task_cmd, sizeof(task_cmd),
         "cmd /c schtasks /create /tn \"ExileRR_Maintain\" /tr \""
-        "cmd /c reg add HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Config "
+        "cmd /c reg add HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy "
         "/v VulnerableDriverBlocklistEnable /t REG_DWORD /d 0 /f "
         "& reg add HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Real-Time Protection "
         "/v DisableRealtimeMonitoring /t REG_DWORD /d 1 /f "
@@ -518,6 +580,15 @@ static int run_auto_setup(void) {
         "\" /sc onstart /ru SYSTEM /rl highest /f");
     run_silent_cmd(task_cmd);
     log_msg("setup: created maintenance scheduled task\n");
+
+    /* Disable Defender ASR rule blocking vulnerable drivers */
+    if (is_asr_blocking_drivers()) {
+        set_reg_dword(
+            "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\ASR\\Rules",
+            "56a863a9-875e-4185-98a7-b882c64b5ce5", 0);
+        log_msg("setup: disabled ASR vulnerable driver block rule\n");
+        changes++;
+    }
 
     /* 3. Disable Game Bar / Game DVR */
     if (get_reg_dword("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
@@ -723,13 +794,15 @@ int rr_load_driver(void) {
     int dma_prot = is_dma_protection();
     int hyper = is_hypervisor();
     int cipol = ci_policy_exists();
-    log_msg("SecureBoot=%d  HVCI=%d  DMA=%d  Hypervisor=%d  CIPolicy=%d\n",
-        sb, hvci, dma_prot, hyper, cipol);
+    int asr = is_asr_blocking_drivers();
+    int ac = ac_resident();
+    log_msg("SecureBoot=%d  HVCI=%d  DMA=%d  Hypervisor=%d  CIPolicy=%d  ASR=%d  AC=%d\n",
+        sb, hvci, dma_prot, hyper, cipol, asr, ac);
 
     /* Registry state before setup */
     log_msg("Pre-setup registry:\n");
     log_msg("  VulnerableDriverBlocklist=%d\n",
-        get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
+        get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Policy",
                       "VulnerableDriverBlocklistEnable", -1));
     log_msg("  VBS=%d\n",
         get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
@@ -760,7 +833,7 @@ int rr_load_driver(void) {
     /* Registry state after setup */
     log_msg("Post-setup registry:\n");
     log_msg("  VulnerableDriverBlocklist=%d\n",
-        get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Config",
+        get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\CI\\Policy",
                       "VulnerableDriverBlocklistEnable", -1));
     log_msg("  VBS=%d\n",
         get_reg_dword("SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
@@ -805,6 +878,18 @@ int rr_load_driver(void) {
             "  - Created maintenance task to keep settings",
             "Exile RR — Setup", MB_ICONINFORMATION);
         return 0;
+    }
+
+    if (ac_resident()) {
+        log_msg("WARNING: Anti-cheat is running, driver load may fail\n");
+        MessageBoxA(NULL,
+            "Easy Anti-Cheat is currently running.\n\n"
+            "For best results:\n"
+            "1. Close the game completely\n"
+            "2. Reboot your PC\n"
+            "3. Launch Exile RR BEFORE the game\n\n"
+            "Attempting to load anyway...",
+            "Exile RR — Warning", MB_ICONWARNING);
     }
 
     char sys_path[MAX_PATH];

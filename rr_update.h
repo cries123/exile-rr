@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-#define EXILE_VERSION "1.0.7"
+#define EXILE_VERSION "1.0.8"
 
 int  rr_check_update(char* new_version, int max, char* download_url, int url_max);
 int  rr_auto_update(void);
